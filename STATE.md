@@ -1,12 +1,14 @@
 # State
 
-Observed implementation revision: a883eb8937b5e6890ca4931d7b1c9498c12b1eee
+Observed implementation revision: ca8c1206d0de18beb9dd52a1fa65a50f19dd1f1b
 
 2026-12-05 (Chicago): v1.0 MVP and release hardening merged via [PR #2](https://github.com/Svyable/repo1/pull/2) and [PR #4](https://github.com/Svyable/repo1/pull/4). [PR CI](https://github.com/Svyable/repo1/actions/runs/47588723087) passed after the final permission change; twelve tests were observed in the preceding [run](https://github.com/Svyable/repo1/actions/runs/47588682937). The scaffold and CLI simulator are implemented; see [experiment evidence](experiments/0001-bootstrap-simulation.md). Main-push CI now includes a live read-only canonical conformance check; [Main CI run 47588775330](https://github.com/Svyable/repo1/actions/runs/47588775330) completed successfully, including the live canonical structural doctor.
 
 2026-12-06: [PR #6](https://github.com/Svyable/repo1/pull/6) merged after [final PR CI](https://github.com/Svyable/repo1/actions/runs/47647564531) passed 16 tests. Added read-only `inspect`, pinned source revisions, bounded excerpts and source digests. See [ADR 0002](decisions/0002-portable-briefing.md). [Main CI](https://github.com/Svyable/repo1/actions/runs/47647600504) passed all 16 tests, live structural conformance and live canonical briefing.
 
 2026-12-06: [PR #8](https://github.com/Svyable/repo1/pull/8) merged after [PR CI](https://github.com/Svyable/repo1/actions/runs/47648095323) passed 20 tests, including four new checkpoint scenarios. [Main CI](https://github.com/Svyable/repo1/actions/runs/47648150932) completed successfully. First [canonical checkpoint](checkpoints/ffe2bd3e90d5f2d67997152fb7bd2b00c5ee7b9843f7a9fbcb3ade27f5b12991.json) records this evidence; deposited via the connector, not a live CLI publish. The optional checkpoint mechanism is append-only by convention, uses non-force updates and does not refresh STATE.md automatically. No protection against administrative rewinds is claimed.
+
+2026-12-06: [PR #10](https://github.com/Svyable/repo1/pull/10) merged after [PR CI](https://github.com/Svyable/repo1/actions/runs/47693640272) passed 24 tests. `knowledge` searches bounded structured checkpoints at a pinned revision, checks canonical serialization and digest, and discloses coverage. The original canonical checkpoint digest was independently confirmed. [ADR 0003](decisions/0003-knowledge-discovery.md) and [PILOT.md](https://github.com/Svyable/repo1/blob/main/PILOT.md) preserve rationale and the proposed adoption study protocol. Post-merge live check is pending at this checkpoint.
 
 Remaining launch gates: enable native template setting, pin Issue One, configure Pages from main /docs, verify the live website and publish the formal tag/release. [Launch instructions](https://github.com/Svyable/repo1/blob/main/LAUNCH.md). Repository administration actions are unavailable through the current connector. No independent adoption experiment, browser audit or live separate-repository bootstrap has been performed.
 
