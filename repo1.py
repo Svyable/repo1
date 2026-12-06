@@ -196,7 +196,7 @@ def inspect(repo, limit=12000):
     if not is_evergreen(issue):
         raise RepoError("Evergreen issue missing, closed or unmarked")
     state = read_file(repo, context_head, "STATE.md")
-    matches = re.findall(r"(?m)^Observed implementation revision: ([0-9a-f]{40})[ \t]*$", state)
+    matches = re.findall(r"(?m)^Observed implementation revision: ([0-9a-f]{40})[ \t]*\r?$", state)
     if len(matches) != 1:
         raise RepoError("STATE.md must contain exactly one observed implementation revision")
     observed = matches[0]

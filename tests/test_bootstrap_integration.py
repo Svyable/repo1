@@ -120,7 +120,7 @@ class BootstrapIntegration(unittest.TestCase):
         import hashlib
         self.init()
         s = self.read()
-        s["context"]["STATE.md"] = "Observed implementation revision: " + "d"*40 + "\n" + "é"*800
+        s["context"]["STATE.md"] = "Observed implementation revision: " + "d"*40 + "\t\r\n" + "é"*800
         s["main"]["AGENTS.md"] = "x" * 600
         self.save(s)
         data = json.loads(self.cli("inspect", "example/demo", "--max-chars", "256").stdout)
