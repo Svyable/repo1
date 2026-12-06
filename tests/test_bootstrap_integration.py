@@ -226,3 +226,84 @@ class BootstrapIntegration(unittest.TestCase):
                 self.assertFalse(any(c[0] == "PATCH" for c in after["calls"]))
             else:
                 self.assertEqual(after["calls"].count(["PATCH", "git/refs/heads/context"]), 1)
+
+    def install_checkpoint(self, **changes):
+        source = self.checkpoint_file(**changes)
+        plan = json.loads(self.cli("checkpoint", "example/demo", source).stdout)
+        s = self.read()
+        s["context"][plan["path"]] = plan["record_text"]
+        self.save(s)
+        return plan["path"]
+
+    def test_knowledge_rank_filter_and_pinned_read_only(self):
+        self.init()
+        first = self.install_checkpoint(title="Checkpoint safety", kind="experiment")
+        second = self.install_checkpoint(title="Prior result", finding="Checkpoint safety",
+                                         kind="experiment")
+        self.install_checkpoint(title="Checkpoint safety lesson", kind="lesson")
+        s = self.read()
+        s["calls"] = []
+        s["content_refs"] = []
+        s["moving_context"] = {"STATE.md": "wrong"}
+        self.save(s)
+        result = json.loads(self.cli("knowledge", "example/demo", "CHECKPOINT safety",
+                                     "--kind", "experiment").stdout)
+        self.assertEqual([x["path"] for x in result["results"]], [first, second])
+        self.assertEqual([x["score"] for x in result["results"]], [6, 2])
+        self.assertEqual(result["coverage"]["scanned"], 3)
+        self.assertTrue(result["coverage"]["complete_scan"])
+        self.assertEqual(result["coverage"]["invalid_count"], 0)
+        self.assertTrue(all("/blob/" + "c"*40 + "/" in x["url"] for x in result["results"]))
+        self.assertTrue(all(x[0] == "GET" for x in self.read()["calls"]))
+        self.assertNotIn("context", self.read()["content_refs"])
+        again = json.loads(self.cli("knowledge", "example/demo", "CHECKPOINT safety",
+                                    "--kind", "experiment").stdout)
+        self.assertEqual(result, again)
+
+    def test_knowledge_detects_tampering_and_wrong_identity(self):
+        self.init()
+        valid = self.install_checkpoint(title="Valid")
+        tampered = self.install_checkpoint(title="Tampered")
+        s = self.read()
+        s["context"][tampered] = s["context"][tampered].replace("Tampered", "Changed")
+        s["context"]["checkpoints/" + "e"*64 + ".json"] = "{invalid"
+        s["context"]["checkpoints/README.md"] = "notes"
+        self.save(s)
+        result = json.loads(self.cli("knowledge", "example/demo").stdout)
+        self.assertEqual([x["path"] for x in result["results"]], [valid])
+        self.assertEqual(result["coverage"]["invalid_count"], 2)
+        self.assertEqual(result["coverage"]["ignored_nonrecord_entries"], 1)
+        self.assertTrue(any("digest" in x["reason"] for x in result["invalid"]))
+
+    def test_knowledge_bounds_and_empty_results(self):
+        self.init()
+        empty = json.loads(self.cli("knowledge", "example/demo").stdout)
+        self.assertEqual(empty["coverage"]["candidate_count"], 0)
+        self.assertTrue(empty["coverage"]["complete_scan"])
+        for title in ("Alpha", "Beta", "Gamma"):
+            self.install_checkpoint(title=title)
+        bounded = json.loads(self.cli("knowledge", "example/demo", "--scan-limit", "2",
+                                      "--limit", "1").stdout)
+        self.assertEqual(bounded["coverage"]["candidate_count"], 3)
+        self.assertEqual(bounded["coverage"]["scanned"], 2)
+        self.assertFalse(bounded["coverage"]["complete_scan"])
+        self.assertEqual(bounded["coverage"]["match_count_in_scan"], 2)
+        self.assertEqual(len(bounded["results"]), 1)
+        none = json.loads(self.cli("knowledge", "example/demo", "notpresent").stdout)
+        self.assertEqual(none["results"], [])
+        self.cli("knowledge", "example/demo", "--scan-limit", "201", expected=1)
+        self.cli("knowledge", "example/demo", "!!!", expected=1)
+        s = self.read()
+        s["truncated_tree"] = True
+        self.save(s)
+        self.cli("knowledge", "example/demo", expected=1)
+
+    def test_knowledge_rejects_noncanonical_serialization(self):
+        self.init()
+        path = self.install_checkpoint(title="Noncanonical")
+        s = self.read()
+        s["context"][path] = json.dumps(json.loads(s["context"][path])) + "\n"
+        self.save(s)
+        result = json.loads(self.cli("knowledge", "example/demo").stdout)
+        self.assertEqual(result["coverage"]["invalid_count"], 1)
+        self.assertEqual(result["results"], [])
