@@ -103,6 +103,8 @@ def seed_files(main_sha, entrypoint):
             if path.name == "CONTEXT.md":
                 content = re.sub(r"\]\(([^)]+)\)", lambda m: "](" + posixpath.relpath(m[1], posixpath.dirname(entrypoint) or ".") + ")", content)
             result[rel] = content
+    if any(other.startswith(path + "/") for path in result for other in result):
+        raise RepoError("Context entrypoint collides with a seed directory")
     if "STATE.md" not in result or entrypoint not in result:
         raise RepoError("Context seed is incomplete")
     return result
@@ -169,6 +171,8 @@ def scaffold(destination):
     target.mkdir(parents=False, exist_ok=False)
     for name in ("REPO1.yaml", "AGENTS.md", "repo1.py", "LICENSE"):
         shutil.copyfile(ROOT / name, target / name)
+    agent = target / "AGENTS.md"
+    agent.write_text(agent.read_text(encoding="utf-8").split("\nFor this repo:", 1)[0].rstrip() + "\n\nDefine project-specific test and build commands here.\n", encoding="utf-8")
     shutil.copytree(ROOT / "template" / "context", target / "template" / "context")
     (target / "README.md").write_text("# Your project\n\nRead AGENTS.md and REPO1.yaml. Define your purpose in Issue One.\n", encoding="utf-8")
     print("Created minimal Repo 1 starter at " + str(target))
