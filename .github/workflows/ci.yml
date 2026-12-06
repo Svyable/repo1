@@ -6,6 +6,7 @@ on:
     branches: [main]
 permissions:
   contents: read
+  issues: read
 jobs:
   verify:
     runs-on: ubuntu-latest
