@@ -14,7 +14,11 @@ An open, model-independent repository standard for continuous human–AI collabo
 
 ## Quick start
 
-Copy the manifest, agent instructions, repo1.py and template/context into a fresh main branch and push. Authenticate GitHub CLI, then run:
+Create a minimal starter directory (no canonical marketing site or history copied):
+
+    python3 repo1.py scaffold my-project
+
+Initialize Git in that directory, commit to main and push to a new empty GitHub repository. Authenticate GitHub CLI, then run the following from the new checkout:
 
     python3 repo1.py init OWNER/REPO --purpose 'Your project purpose'
     python3 repo1.py doctor OWNER/REPO
@@ -27,3 +31,5 @@ The initializer is explicitly scoped to the named repo. It will not replace unre
     python3 -m http.server 8000 --directory docs
 
 The static site is designed for GitHub Pages from main /docs. Publication requires repository settings; see [guide](docs/guide.html). No claim of cross-agent productivity gains has been validated. MIT license.
+
+Maintainers: see [launch checklist](LAUNCH.md) for explicit administrative actions and release verification.

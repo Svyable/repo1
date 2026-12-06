@@ -4,6 +4,8 @@ import argparse
 import base64
 import json
 import re
+import posixpath
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -58,7 +60,8 @@ def manifest(text):
                 or i["evergreen"] is not True or type(i["number"]) is not int
                 or i["number"] < 1 or not isinstance(b, str) or not b
                 or not isinstance(c["branch"], str) or not c["branch"] or c["branch"] == b
-                or not valid_path(c["entrypoint"]) or not valid_path(a["entrypoint"])):
+                or not valid_path(c["entrypoint"]) or c["entrypoint"] == "STATE.md"
+                or not valid_path(a["entrypoint"])):
             raise ValueError("invalid manifest fields")
         return m
     except (KeyError, TypeError, ValueError) as exc:
@@ -94,7 +97,12 @@ def seed_files(main_sha, entrypoint):
             rel = path.relative_to(ROOT / "template" / "context").as_posix()
             if rel == "CONTEXT.md":
                 rel = entrypoint
-            result[rel] = path.read_text(encoding="utf-8").replace("__MAIN_SHA__", main_sha)
+            if rel in result:
+                raise RepoError("Context entrypoint collides with a seed file")
+            content = path.read_text(encoding="utf-8").replace("__MAIN_SHA__", main_sha)
+            if path.name == "CONTEXT.md":
+                content = re.sub(r"\]\(([^)]+)\)", lambda m: "](" + posixpath.relpath(m[1], posixpath.dirname(entrypoint) or ".") + ")", content)
+            result[rel] = content
     if "STATE.md" not in result or entrypoint not in result:
         raise RepoError("Context seed is incomplete")
     return result
@@ -155,6 +163,17 @@ def doctor(repo):
     print("PASS: Repo 1 v1 structural conformance (not semantic validation)")
 
 
+def scaffold(destination):
+    """Create a new, minimal adoption directory; never overwrite existing paths."""
+    target = Path(destination).expanduser()
+    target.mkdir(parents=False, exist_ok=False)
+    for name in ("REPO1.yaml", "AGENTS.md", "repo1.py", "LICENSE"):
+        shutil.copyfile(ROOT / name, target / name)
+    shutil.copytree(ROOT / "template" / "context", target / "template" / "context")
+    (target / "README.md").write_text("# Your project\n\nRead AGENTS.md and REPO1.yaml. Define your purpose in Issue One.\n", encoding="utf-8")
+    print("Created minimal Repo 1 starter at " + str(target))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -163,7 +182,16 @@ def main():
     p.add_argument("--purpose", required=True)
     p = sub.add_parser("doctor", help="Read-only remote structural checks")
     p.add_argument("repo")
+    p = sub.add_parser("scaffold", help="Create a minimal local starter in a new directory")
+    p.add_argument("destination")
     args = parser.parse_args()
+    if args.command == "scaffold":
+        try:
+            scaffold(args.destination)
+        except (RepoError, OSError, ValueError) as exc:
+            print("ERROR: " + str(exc), file=sys.stderr)
+            return 1
+        return 0
     if not REPO.fullmatch(args.repo) or any(s in (".", "..") for s in args.repo.split("/")):
         parser.error("Repository must be OWNER/REPO")
     try:

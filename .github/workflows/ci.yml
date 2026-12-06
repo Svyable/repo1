@@ -10,5 +10,11 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: python3 -m unittest discover -s tests -v
+
+      - name: Canonical live conformance (read-only)
+        if: github.event_name == 'push' && github.repository == 'Svyable/repo1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 repo1.py doctor Svyable/repo1
