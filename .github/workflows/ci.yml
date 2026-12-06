@@ -19,3 +19,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 repo1.py doctor Svyable/repo1
+
+      - name: Canonical briefing (read-only)
+        if: github.event_name == 'push' && github.repository == 'Svyable/repo1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 repo1.py inspect Svyable/repo1 --max-chars 4000 > "$RUNNER_TEMP/briefing.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["schema"]=="repo1.briefing.v1"; assert len(d["files"])==4; print("PASS: canonical briefing")' "$RUNNER_TEMP/briefing.json"

@@ -12,3 +12,8 @@
 - Minimal local scaffold command with no overwrite.
 - Subprocess integration coverage with a stateful GitHub API simulator.
 - Read-only live canonical conformance check and maintainer launch instructions.
+
+### Portable contributor briefing
+
+- Read-only `inspect` command with immutable Git file references, issue observation metadata, source digests and bounded excerpts.
+- Live canonical briefing check in CI and simulated moving-ref coverage.

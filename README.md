@@ -25,6 +25,12 @@ Initialize Git in that directory, commit to main and push to a new empty GitHub 
 
 The initializer is explicitly scoped to the named repo. It will not replace unrelated issues or an existing context branch. Read the guide for migration and partial initialization recovery.
 
+## Enter any Repo 1 repository
+
+    python3 repo1.py inspect OWNER/REPO > briefing.json
+
+The read-only briefing contains the evergreen issue, agent entrypoint, context index and state, with pinned commit SHAs, source links, SHA-256 digests and truncation flags. Use it as a starting point; inspect relevant code and verify permissions separately. Files are pinned, but the issue is mutable and capture is sequential. Keep private-repo briefings private. Use `--max-chars 4000` for shorter excerpts.
+
 ## Verify locally
 
     python3 -m unittest discover -s tests -v
