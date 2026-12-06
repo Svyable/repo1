@@ -22,3 +22,8 @@
 
 - Optional structured checkpoint records with evidence, limitations and revision ancestry validation.
 - Dry-run by default, content-addressed append-only publication, no force, conflict refusal and replay safety.
+
+### Knowledge discovery and adoption evaluation
+
+- Read-only bounded checkpoint search with canonical byte and filename digest checks, pinned links and explicit coverage.
+- Live canonical retrieval in CI; controlled adoption pilot protocol.

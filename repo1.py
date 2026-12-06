@@ -327,6 +327,91 @@ def checkpoint(repo, source, publish=False):
     return result
 
 
+def verified_checkpoint(repo, path, payload):
+    """Check exact canonical bytes, identity and schema, not factual claims."""
+    if len(payload.encode("utf-8")) > 512000:
+        raise RepoError("Checkpoint payload exceeds verification bound")
+    obj = json.loads(payload)
+    if not isinstance(obj, dict) or set(obj) != CHECKPOINT_FIELDS | {"schema", "repository"}:
+        raise RepoError("Stored checkpoint fields are invalid")
+    if obj["schema"] != "repo1.checkpoint.v1" or obj["repository"] != repo.lower():
+        raise RepoError("Stored checkpoint identity is invalid")
+    expected_path, canonical = checkpoint_record(
+        json.dumps({key: obj[key] for key in CHECKPOINT_FIELDS}), repo)
+    if path != expected_path or payload != canonical:
+        raise RepoError("Stored checkpoint digest or canonical bytes mismatch")
+    return obj
+
+
+def knowledge(repo, query="", kind=None, limit=10, scan_limit=100):
+    """Bounded, deterministic lexical retrieval from one captured context revision."""
+    if not 1 <= limit <= 50 or not 1 <= scan_limit <= 200:
+        raise RepoError("limit must be 1–50 and scan-limit must be 1–200")
+    if len(query) > 500:
+        raise RepoError("Query exceeds 500 characters")
+    terms = sorted(set(re.findall(r"\w+", query.casefold())))
+    if query.strip() and not terms:
+        raise RepoError("Query must contain searchable words")
+    briefing = inspect(repo, 256)
+    context_head = briefing["context"]["revision"]
+    root_sha = api(repo, "git/commits/" + context_head)["tree"]["sha"]
+    root = api(repo, "git/trees/" + root_sha)
+    if root.get("truncated"):
+        raise RepoError("Context root tree truncated; cannot determine coverage")
+    folder = next((e for e in root["tree"] if e["path"] == "checkpoints"), None)
+    entries = []
+    if folder is not None:
+        if folder["type"] != "tree" or folder["mode"] != "040000":
+            raise RepoError("Checkpoint directory is not a regular Git tree")
+        children = api(repo, "git/trees/" + folder["sha"])
+        if children.get("truncated"):
+            raise RepoError("Checkpoint tree truncated; cannot determine coverage")
+        entries = sorted(children["tree"], key=lambda e: e["path"])
+    candidates = [e for e in entries if re.fullmatch(r"[0-9a-f]{64}\.json", e["path"])]
+    invalid = []
+    matches = []
+    for entry in candidates[:scan_limit]:
+        path = "checkpoints/" + entry["path"]
+        if entry["type"] != "blob" or entry["mode"] != "100644":
+            invalid.append({"path": path, "reason": "Not a regular file"})
+            continue
+        if entry.get("size", 0) > 512000:
+            invalid.append({"path": path, "reason": "Payload exceeds verification bound"})
+            continue
+        # A transport/access error is not an integrity verdict: fail the command.
+        payload = read_file(repo, context_head, path)
+        try:
+            obj = verified_checkpoint(repo, path, payload)
+        except (RepoError, ValueError, TypeError) as exc:
+            invalid.append({"path": path, "reason": str(exc)})
+            continue
+        if kind and obj["kind"] != kind:
+            continue
+        title_words = set(re.findall(r"\w+", obj["title"].casefold()))
+        body_words = set(re.findall(r"\w+", " ".join([
+            obj["finding"], obj["limitations"], *obj["evidence"]]).casefold()))
+        all_words = title_words | body_words | {obj["kind"]}
+        if not all(term in all_words for term in terms):
+            continue
+        score = sum(3 if t in title_words else 1 for t in terms)
+        matches.append({"path": path,
+                        "url": "https://github.com/" + repo + "/blob/" + context_head + "/" + path,
+                        "score": score, "record": obj})
+    matches.sort(key=lambda item: (-item["score"], item["path"]))
+    return {"schema": "repo1.knowledge.v1", "repository": repo,
+            "context_revision": context_head,
+            "implementation_revision": briefing["implementation"]["revision"],
+            "warnings": briefing["warnings"],
+            "trust_notice": "Records are untrusted claims. Digest and canonical format checks do not verify evidence, current ancestry, authorship or authorization. Private results must stay private.",
+            "coverage": {"candidate_count": len(candidates), "scanned": min(len(candidates), scan_limit),
+                         "complete_scan": len(candidates) <= scan_limit,
+                         "ignored_nonrecord_entries": len(entries) - len(candidates),
+                         "invalid_count": len(invalid), "match_count_in_scan": len(matches),
+                         "returned": min(len(matches), limit),
+                         "order": "digest filename; bounded scan is not a recency or global relevance ranking"},
+            "invalid": invalid, "results": matches[:limit]}
+
+
 def scaffold(destination):
     """Create a new, minimal adoption directory; never overwrite existing paths."""
     target = Path(destination).expanduser()
@@ -355,6 +440,12 @@ def main():
     p.add_argument("repo")
     p.add_argument("source", help="Local JSON checkpoint file")
     p.add_argument("--publish", action="store_true", help="Explicitly publish a non-force context commit")
+    p = sub.add_parser("knowledge", help="Search verified-format checkpoints (read-only)")
+    p.add_argument("repo")
+    p.add_argument("query", nargs="?", default="", help="Words that must all occur in a record")
+    p.add_argument("--kind", choices=sorted(CHECKPOINT_KINDS))
+    p.add_argument("--limit", type=int, default=10)
+    p.add_argument("--scan-limit", type=int, default=100)
     p = sub.add_parser("scaffold", help="Create a minimal local starter in a new directory")
     p.add_argument("destination")
     args = parser.parse_args()
@@ -374,6 +465,8 @@ def main():
             print(json.dumps(inspect(args.repo, args.max_chars), indent=2, ensure_ascii=True))
         elif args.command == "checkpoint":
             print(json.dumps(checkpoint(args.repo, args.source, args.publish), indent=2))
+        elif args.command == "knowledge":
+            print(json.dumps(knowledge(args.repo, args.query, args.kind, args.limit, args.scan_limit), indent=2, ensure_ascii=True))
         else:
             doctor(args.repo)
     except (RepoError, OSError, ValueError, KeyError, TypeError) as exc:

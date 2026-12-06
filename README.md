@@ -40,6 +40,16 @@ Create a local JSON record using [the example](examples/checkpoint.json). Replac
 
 The first command is read-only; review the record for secrets, privacy and authorization before publishing. The second appends a content-addressed JSON file under `context:checkpoints/` using a non-force Git ref update. Identical records are no-ops; conflicts fail without retry. This validates structure and ancestry, not the truth of evidence. It never edits Issue One or STATE.md. If context requires PRs, use the dry-run `path` and exact `record_text` and commit the record through the repository's authorized workflow instead (the CLI cannot bypass protection).
 
+## Retrieve accumulated knowledge
+
+    python3 repo1.py knowledge OWNER/REPO "checkpoint safety" --kind experiment
+
+Search structured checkpoints at a pinned context revision without writes or additional infrastructure. All query words must match; title matches rank higher; ties use digest order. The default scans at most 100 records and returns at most 10. Inspect coverage and invalid records; a partial scan is not exhaustive. Each record's filename digest, exact canonical serialization and schema are checked, not its claims or current ancestry. Follow immutable source links and validate evidence separately.
+
+## Adoption evaluation
+
+See [PILOT.md](PILOT.md) for a paired, controlled comparison against conventional single-branch documentation. No measured productivity claims yet.
+
 ## Verify locally
 
     python3 -m unittest discover -s tests -v
