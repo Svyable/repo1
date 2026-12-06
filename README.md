@@ -1,5 +1,3 @@
-# Repo 1
+# Repo 1 / context
 
-Code changes. Knowledge compounds.
-
-Canonical repository for the Repo 1 open standard. Start with [Issue One](https://github.com/Svyable/repo1/issues/1).
+This branch holds project knowledge, not implementation. Read [Issue One](https://github.com/Svyable/repo1/issues/1) and [CONTEXT.md](CONTEXT.md).
