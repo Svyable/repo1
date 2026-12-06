@@ -1,0 +1,13 @@
+{
+  "evidence": [
+    "https://github.com/Svyable/repo1/pull/8",
+    "https://github.com/Svyable/repo1/actions/runs/47648095323"
+  ],
+  "finding": "PR #8 passed 20 tests, including four subprocess scenarios for dry-run and replay, invalid records, path collisions and concurrent updates. The implementation is merged.",
+  "implementation_revision": "a883eb8937b5e6890ca4931d7b1c9498c12b1eee",
+  "kind": "experiment",
+  "limitations": "Write-path tests use a stateful simulator, not a live GitHub CLI publish. This record is deposited using the repository connector. Structural and ancestry checks do not establish factual truth; non-force updates assume ordinary branch history, not concurrent administrative rewinds.",
+  "repository": "svyable/repo1",
+  "schema": "repo1.checkpoint.v1",
+  "title": "Knowledge checkpoint safety verification"
+}
