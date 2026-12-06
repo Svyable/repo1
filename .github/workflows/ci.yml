@@ -27,3 +27,11 @@ jobs:
         run: |
           python3 repo1.py inspect Svyable/repo1 --max-chars 4000 > "$RUNNER_TEMP/briefing.json"
           python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["schema"]=="repo1.briefing.v1"; assert len(d["files"])==4; print("PASS: canonical briefing")' "$RUNNER_TEMP/briefing.json"
+
+      - name: Canonical knowledge retrieval (read-only)
+        if: github.event_name == 'push' && github.repository == 'Svyable/repo1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 repo1.py knowledge Svyable/repo1 "checkpoint safety" > "$RUNNER_TEMP/knowledge.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["schema"]=="repo1.knowledge.v1"; assert d["coverage"]["invalid_count"]==0; assert d["results"]; print("PASS: canonical knowledge retrieval")' "$RUNNER_TEMP/knowledge.json"
