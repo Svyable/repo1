@@ -1,0 +1,20 @@
+{
+  "repo1": {
+    "version": "1.0.0",
+    "intent": {
+      "type": "github_issue",
+      "number": 1,
+      "evergreen": true
+    },
+    "implementation": {
+      "branch": "main"
+    },
+    "context": {
+      "branch": "context",
+      "entrypoint": "CONTEXT.md"
+    },
+    "agents": {
+      "entrypoint": "AGENTS.md"
+    }
+  }
+}
