@@ -149,3 +149,80 @@ class BootstrapIntegration(unittest.TestCase):
         self.save(s)
         self.cli("inspect", "example/demo", expected=1)
         self.cli("inspect", "example/demo", "--max-chars", "0", expected=1)
+
+    def checkpoint_file(self, **changes):
+        record = {"kind": "lesson", "title": "Test discovery",
+                  "implementation_revision": "a"*40, "finding": "Observed a result",
+                  "evidence": ["test output"], "limitations": "Simulation only"}
+        record.update(changes)
+        source = self.dir / "finding.json"
+        source.write_text(json.dumps(record))
+        return str(source)
+
+    def test_checkpoint_dry_run_publish_and_replay(self):
+        import hashlib
+        self.init()
+        s = self.read()
+        s["calls"] = []
+        self.save(s)
+        source = self.checkpoint_file()
+        plan = json.loads(self.cli("checkpoint", "example/demo", source).stdout)
+        self.assertEqual(plan["status"], "dry_run")
+        self.assertEqual(plan["path"], "checkpoints/" + hashlib.sha256(plan["record_text"].encode()).hexdigest() + ".json")
+        self.assertTrue(all(call[0] == "GET" for call in self.read()["calls"]))
+        published = json.loads(self.cli("checkpoint", "example/demo", source, "--publish").stdout)
+        self.assertEqual(published["status"], "published")
+        after = self.read()
+        self.assertEqual(after["context"][plan["path"]], plan["record_text"])
+        self.assertEqual({k:v for k,v in after["context"].items() if k != plan["path"]}, s["context"])
+        self.assertEqual(after["issue"], s["issue"])
+        self.assertEqual(after["main"], s["main"])
+        replay = json.loads(self.cli("checkpoint", "example/demo", source, "--publish").stdout)
+        self.assertEqual(replay["status"], "already_present")
+        self.assertEqual(self.read()["calls"].count(["PATCH", "git/refs/heads/context"]), 1)
+
+    def test_checkpoint_rejects_invalid_records_before_writes(self):
+        self.init()
+        s = self.read()
+        s["calls"] = []
+        self.save(s)
+        for change in ({"implementation_revision":"e"*40}, {"implementation_revision":"abc"},
+                       {"evidence":[]}, {"kind":"unknown"}, {"limitations":""},
+                       {"title":"invalid\nline"}, {"unexpected":True}):
+            self.cli("checkpoint", "example/demo", self.checkpoint_file(**change),
+                     "--publish", expected=1)
+        self.assertTrue(all(call[0] == "GET" for call in self.read()["calls"]))
+
+    def test_checkpoint_refuses_path_collision_and_truncation(self):
+        self.init()
+        s = self.read()
+        source = self.checkpoint_file()
+        for flag in ("folder_collision", "truncated_tree"):
+            state = dict(s, calls=[], **{flag:True})
+            self.save(state)
+            self.cli("checkpoint", "example/demo", source, "--publish", expected=1)
+            self.assertTrue(all(call[0] == "GET" for call in self.read()["calls"]))
+        self.save(s)
+        plan = json.loads(self.cli("checkpoint", "example/demo", source).stdout)
+        state = self.read()
+        state["context"][plan["path"]] = "different content"
+        state["calls"] = []
+        self.save(state)
+        self.cli("checkpoint", "example/demo", source, "--publish", expected=1)
+        self.assertEqual(self.read()["context"][plan["path"]], "different content")
+        self.assertTrue(all(call[0] == "GET" for call in self.read()["calls"]))
+
+    def test_checkpoint_concurrent_movement_and_fast_forward_conflict(self):
+        self.init()
+        s = self.read()
+        source = self.checkpoint_file()
+        for flag in ("move_context_on_commit", "conflict_on_patch"):
+            self.save(dict(s, calls=[], **{flag:True}))
+            self.cli("checkpoint", "example/demo", source, "--publish", expected=1)
+            after = self.read()
+            self.assertEqual(after["context"], s["context"])
+            self.assertEqual(after["issue"], s["issue"])
+            if flag == "move_context_on_commit":
+                self.assertFalse(any(c[0] == "PATCH" for c in after["calls"]))
+            else:
+                self.assertEqual(after["calls"].count(["PATCH", "git/refs/heads/context"]), 1)
