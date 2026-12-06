@@ -17,3 +17,8 @@
 
 - Read-only `inspect` command with immutable Git file references, issue observation metadata, source digests and bounded excerpts.
 - Live canonical briefing check in CI and simulated moving-ref coverage.
+
+### Knowledge checkpoints
+
+- Optional structured checkpoint records with evidence, limitations and revision ancestry validation.
+- Dry-run by default, content-addressed append-only publication, no force, conflict refusal and replay safety.

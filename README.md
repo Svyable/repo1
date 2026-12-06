@@ -31,6 +31,15 @@ The initializer is explicitly scoped to the named repo. It will not replace unre
 
 The read-only briefing contains the evergreen issue, agent entrypoint, context index and state, with pinned commit SHAs, source links, SHA-256 digests and truncation flags. Use it as a starting point; inspect relevant code and verify permissions separately. Files are pinned, but the issue is mutable and capture is sequential. Keep private-repo briefings private. Use `--max-chars 4000` for shorter excerpts.
 
+## Preserve a discovery
+
+Create a local JSON record using [the example](examples/checkpoint.json). Replace the sample revision and claims with your actual observed implementation revision, evidence and limitations.
+
+    python3 repo1.py checkpoint OWNER/REPO finding.json
+    python3 repo1.py checkpoint OWNER/REPO finding.json --publish
+
+The first command is read-only; review the record for secrets, privacy and authorization before publishing. The second appends a content-addressed JSON file under `context:checkpoints/` using a non-force Git ref update. Identical records are no-ops; conflicts fail without retry. This validates structure and ancestry, not the truth of evidence. It never edits Issue One or STATE.md. If context requires PRs, use the dry-run `path` and exact `record_text` and commit the record through the repository's authorized workflow instead (the CLI cannot bypass protection).
+
 ## Verify locally
 
     python3 -m unittest discover -s tests -v
