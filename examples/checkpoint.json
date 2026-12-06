@@ -1,0 +1,10 @@
+{
+  "kind": "lesson",
+  "title": "Illustrative example — replace before publication",
+  "implementation_revision": "0000000000000000000000000000000000000000",
+  "finding": "Describe an actual observed discovery, not an aspiration.",
+  "evidence": [
+    "Replace with a reproducible command and observed output, source URL or immutable commit reference."
+  ],
+  "limitations": "Describe what was not verified and when the observation may not generalize."
+}

@@ -9,3 +9,5 @@ Read Issue One for intent and main for implementation. This branch stores eviden
 - [Failures](failures/README.md): negative knowledge.
 
 Do not store secrets or private material in public context.
+
+- `checkpoints/`: optional content-addressed evidence records (created on first publication).

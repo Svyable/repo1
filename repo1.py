@@ -232,6 +232,101 @@ def inspect(repo, limit=12000):
     }
 
 
+CHECKPOINT_FIELDS = {"kind", "title", "implementation_revision", "finding", "evidence", "limitations"}
+CHECKPOINT_KINDS = {"decision", "research", "experiment", "failure", "handoff", "lesson"}
+
+
+def checkpoint_record(text, repo):
+    """Validate a contributor's claims, not the truth of those claims."""
+    def unique(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise RepoError("Duplicate checkpoint field: " + key)
+            obj[key] = value
+        return obj
+    record = json.loads(text, object_pairs_hook=unique)
+    if not isinstance(record, dict) or set(record) != CHECKPOINT_FIELDS:
+        raise RepoError("Checkpoint requires exactly: " + ", ".join(sorted(CHECKPOINT_FIELDS)))
+    for field in CHECKPOINT_FIELDS - {"evidence"}:
+        value = record[field]
+        if not isinstance(value, str) or not value.strip() or len(value) > 12000:
+            raise RepoError("Invalid checkpoint field: " + field)
+    if record["kind"] not in CHECKPOINT_KINDS:
+        raise RepoError("Unknown checkpoint kind")
+    if not SHA.fullmatch(record["implementation_revision"]):
+        raise RepoError("Checkpoint requires a full implementation commit SHA")
+    if len(record["title"]) > 160 or any(ord(c) < 32 for c in record["title"]):
+        raise RepoError("Title must be a single line of at most 160 characters")
+    evidence = record["evidence"]
+    if not isinstance(evidence, list) or not 1 <= len(evidence) <= 20 or any(
+            not isinstance(item, str) or not item.strip() or len(item) > 2000 for item in evidence):
+        raise RepoError("Evidence requires 1–20 nonempty source or observation strings")
+    record = {"schema": "repo1.checkpoint.v1", "repository": repo.lower(), **record}
+    payload = json.dumps(record, sort_keys=True, ensure_ascii=True, indent=2) + "\n"
+    digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    return "checkpoints/" + digest + ".json", payload
+
+
+def checkpoint(repo, source, publish=False):
+    """Plan or append an immutable knowledge record, never overwrite context."""
+    with Path(source).open("rb") as stream:
+        data = stream.read(128001)
+    if len(data) > 128000:
+        raise RepoError("Checkpoint exceeds 128000 input bytes")
+    path, payload = checkpoint_record(data.decode("utf-8"), repo)
+    briefing = inspect(repo, 256)
+    head = briefing["implementation"]["revision"]
+    c = briefing["context"]
+    observed = json.loads(payload)["implementation_revision"]
+    if api(repo, "compare/" + observed + "..." + head)["status"] not in ("ahead", "identical"):
+        raise RepoError("Checkpoint revision is not an ancestor of captured implementation")
+    # Inspect the Git tree, not Contents API symlink dereferencing. Preserve all
+    # existing paths and modes; refuse truncated tree listings or path collisions.
+    context_head = c["revision"]
+    commit = api(repo, "git/commits/" + context_head)
+    tree_sha = commit["tree"]["sha"]
+    root = api(repo, "git/trees/" + tree_sha)
+    if root.get("truncated"):
+        raise RepoError("Context root tree truncated; inspect manually")
+    folder = next((e for e in root["tree"] if e["path"] == "checkpoints"), None)
+    if folder is not None:
+        if folder["type"] != "tree" or folder["mode"] != "040000":
+            raise RepoError("Checkpoint directory collides with an existing non-directory")
+        children = api(repo, "git/trees/" + folder["sha"])
+        if children.get("truncated"):
+            raise RepoError("Checkpoint tree truncated; inspect manually")
+        filename = path.split("/", 1)[1]
+        entry = next((e for e in children["tree"] if e["path"] == filename), None)
+        if entry is not None:
+            if entry["type"] != "blob" or entry["mode"] != "100644":
+                raise RepoError("Checkpoint path collides with an existing non-regular file")
+            if read_file(repo, context_head, path) != payload:
+                raise RepoError("Checkpoint hash path contains different content; no overwrite")
+            return {"status": "already_present", "path": path, "context_revision": context_head}
+    result = {"status": "dry_run", "path": path, "context_revision": context_head,
+              "implementation_revision": observed}
+    if not publish:
+        result["record_text"] = payload
+        return result
+    # No force, no retry on conflict. The captured parent and base tree keep
+    # concurrent edits safe under ordinary fast-forward branch semantics.
+    if revision(repo, c["branch"]) != context_head:
+        raise RepoError("Context moved; rerun checkpoint after reviewing changes")
+    new_tree = api(repo, "git/trees", "POST", {
+        "base_tree": tree_sha, "tree": [{"path": path, "mode": "100644",
+                                         "type": "blob", "content": payload}]})
+    new_commit = api(repo, "git/commits", "POST", {
+        "message": "Record Repo 1 knowledge checkpoint " + path.split("/")[1][:12],
+        "tree": new_tree["sha"], "parents": [context_head]})
+    if revision(repo, c["branch"]) != context_head:
+        raise RepoError("Context moved; checkpoint objects not published; rerun after review")
+    api(repo, "git/refs/heads/" + component(c["branch"]), "PATCH",
+        {"sha": new_commit["sha"], "force": False})
+    result.update(status="published", context_revision=new_commit["sha"])
+    return result
+
+
 def scaffold(destination):
     """Create a new, minimal adoption directory; never overwrite existing paths."""
     target = Path(destination).expanduser()
@@ -256,6 +351,10 @@ def main():
     p = sub.add_parser("inspect", help="Read a revision-pinned JSON contributor briefing")
     p.add_argument("repo")
     p.add_argument("--max-chars", type=int, default=12000, help="Maximum characters per source excerpt (256–50000)")
+    p = sub.add_parser("checkpoint", help="Plan or append an evidence record to context")
+    p.add_argument("repo")
+    p.add_argument("source", help="Local JSON checkpoint file")
+    p.add_argument("--publish", action="store_true", help="Explicitly publish a non-force context commit")
     p = sub.add_parser("scaffold", help="Create a minimal local starter in a new directory")
     p.add_argument("destination")
     args = parser.parse_args()
@@ -273,6 +372,8 @@ def main():
             init(args.repo, args.purpose)
         elif args.command == "inspect":
             print(json.dumps(inspect(args.repo, args.max_chars), indent=2, ensure_ascii=True))
+        elif args.command == "checkpoint":
+            print(json.dumps(checkpoint(args.repo, args.source, args.publish), indent=2))
         else:
             doctor(args.repo)
     except (RepoError, OSError, ValueError, KeyError, TypeError) as exc:
