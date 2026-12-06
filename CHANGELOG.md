@@ -6,3 +6,9 @@
 - Evergreen issue and context seed; explicit migration guidance.
 - Static public documentation, bootstrap and read-only structural doctor.
 - Local tests and CI definition. Deployment and independent adoption are separate verification steps.
+
+### Release hardening
+
+- Minimal local scaffold command with no overwrite.
+- Subprocess integration coverage with a stateful GitHub API simulator.
+- Read-only live canonical conformance check and maintainer launch instructions.
