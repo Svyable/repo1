@@ -94,3 +94,58 @@ class BootstrapIntegration(unittest.TestCase):
         self.save(s)
         self.init(expected=1)
         self.assertFalse(any(c[0] == "POST" for c in self.read()["calls"]))
+
+    def test_inspect_pins_reads_and_is_read_only(self):
+        self.init()
+        s = self.read()
+        s["content_refs"] = []
+        s["calls"] = []
+        s["moving_main"] = {"REPO1.yaml": "invalid"}
+        s["moving_context"] = {"STATE.md": "invalid"}
+        s["issue"]["updated_at"] = "2026-12-06T00:00:00Z"
+        self.save(s)
+        first = self.cli("inspect", "example/demo").stdout
+        data = json.loads(first)
+        self.assertEqual(data["schema"], "repo1.briefing.v1")
+        self.assertEqual(data["context"]["freshness"], "current")
+        self.assertEqual(data["intent"]["updated_at"], s["issue"]["updated_at"])
+        self.assertEqual(data["implementation"]["revision"], "a" * 40)
+        self.assertEqual(data["context"]["revision"], "c" * 40)
+        self.assertEqual(len(data["files"]), 4)
+        self.assertEqual(self.read()["content_refs"], ["a"*40, "c"*40, "a"*40, "c"*40])
+        self.assertTrue(all(c[0] == "GET" for c in self.read()["calls"]))
+        self.assertEqual(first, self.cli("inspect", "example/demo").stdout)
+
+    def test_inspect_stale_and_truncated(self):
+        import hashlib
+        self.init()
+        s = self.read()
+        s["context"]["STATE.md"] = "Observed implementation revision: " + "d"*40 + "\t\r\n" + "é"*800
+        s["main"]["AGENTS.md"] = "x" * 600
+        self.save(s)
+        data = json.loads(self.cli("inspect", "example/demo", "--max-chars", "256").stdout)
+        self.assertEqual(data["context"]["freshness"], "older")
+        self.assertTrue(data["warnings"])
+        agent = next(f for f in data["files"] if f["path"] == "AGENTS.md")
+        self.assertTrue(agent["truncated"])
+        self.assertEqual(agent["characters"], 600)
+        self.assertEqual(len(agent["text"]), 256)
+        self.assertEqual(agent["sha256"], hashlib.sha256(b"x"*600).hexdigest())
+
+    def test_inspect_rejects_diverged_and_duplicate_state(self):
+        self.init()
+        s = self.read()
+        for value in ("Observed implementation revision: " + "e"*40,
+                      ("Observed implementation revision: " + "a"*40 + "\n")*2):
+            s["context"]["STATE.md"] = value
+            self.save(s)
+            proc = self.cli("inspect", "example/demo", expected=1)
+            self.assertEqual(proc.stdout, "")
+
+    def test_inspect_rejects_closed_intent_and_bad_limit(self):
+        self.init()
+        s = self.read()
+        s["issue"]["state"] = "closed"
+        self.save(s)
+        self.cli("inspect", "example/demo", expected=1)
+        self.cli("inspect", "example/demo", "--max-chars", "0", expected=1)

@@ -33,7 +33,17 @@ if method == "GET":
     if path.startswith("contents/"):
         branch = parse_qs(endpoint.query)["ref"][0]
         file = path.removeprefix("contents/")
-        files = s["main"] if branch == "main" else s.get("context") or {}
+        s.setdefault("content_refs", []).append(branch)
+        if branch == head:
+            files = s["main"]
+        elif branch == commit:
+            files = s.get("context") or {}
+        elif branch == "main":
+            files = s.get("moving_main", s["main"])
+        elif branch == "context":
+            files = s.get("moving_context", s.get("context") or {})
+        else:
+            finish(error="Unknown ref (HTTP 404)")
         if file not in files:
             finish(error="Not Found (HTTP 404)")
         finish({"type": "file", "encoding": "base64", "content": base64.b64encode(files[file].encode()).decode()})
@@ -51,6 +61,10 @@ if method == "GET":
         finish({"object": {"sha": commit}})
     if path == "compare/" + head + "..." + head:
         finish({"status": "identical"})
+    if path == "compare/" + "d" * 40 + "..." + head:
+        finish({"status": "ahead"})
+    if path == "compare/" + "e" * 40 + "..." + head:
+        finish({"status": "diverged"})
 elif method == "POST":
     if path == "issues":
         s["issue"] = dict(data, number=1, state="open")
