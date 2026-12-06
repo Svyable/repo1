@@ -1,6 +1,8 @@
 # Repo 1 adoption pilot — protocol v1
 
-Status: proposed protocol; no participants, trials or productivity results yet.
+Status: executable offline fixture kit available; no independent participants, trials or productivity results yet.
+
+See [pilot/README.md](pilot/README.md) for generation, assessor instructions and analysis. The offline kit tests repository layout with exported issues; it does not reproduce live GitHub behavior or CLI latency.
 
 ## Question
 

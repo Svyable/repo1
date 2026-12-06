@@ -48,7 +48,7 @@ Search structured checkpoints at a pinned context revision without writes or add
 
 ## Adoption evaluation
 
-See [PILOT.md](PILOT.md) for a paired, controlled comparison against conventional single-branch documentation. No measured productivity claims yet.
+See [PILOT.md](PILOT.md) for a paired, controlled comparison against conventional single-branch documentation. The [offline evaluation kit](pilot/README.md) generates balanced paired Git fixtures and analyzes actual recorded observations. No measured productivity claims yet.
 
 ## Verify locally
 

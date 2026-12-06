@@ -27,3 +27,7 @@
 
 - Read-only bounded checkpoint search with canonical byte and filename digest checks, pinned links and explicit coverage.
 - Live canonical retrieval in CI; controlled adoption pilot protocol.
+
+### Executable adoption evaluation kit
+
+- Offline paired Git fixtures for two projects and four tasks, frozen assignments, assessor tests and validated descriptive analysis.
